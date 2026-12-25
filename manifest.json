@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "omarcs.stats",
   "name": "omarCS",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "Kieren Foenander",
   "license": "MIT",
   "description": "Local CS2 match analysis, coaching and player highlights.",

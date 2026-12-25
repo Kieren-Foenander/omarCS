@@ -8,6 +8,10 @@ Rust executable, stores a small local history, and shows the latest
 result and recent trends in the bar. All demos and derived data stay on
 this computer.
 
+This repository is the plugin. The executable is made in
+[CS Stats & Demos](https://github.com/Kieren-Foenander/cs-stats-and-demos), which also has 3D replays, a coach
+and frag movies, on your computer and as a website.
+
 ![omarCS match stats](preview.png)
 
 ![omarCS spray control](docs/spray-control.png)
@@ -175,7 +179,7 @@ HTTP, so Demo contents are treated as untrusted input. Compressed and
 expanded sizes are bounded; bzip2 verifies its stream checksum during
 decompression, and omarCS verifies the CS2 demo header before invoking the
 parser. The complete delta from the pinned parser source is documented in
-[`vendor/demoparser/VENDORED.md`](vendor/demoparser/VENDORED.md).
+[`vendor/demoparser/VENDORED.md`](https://github.com/Kieren-Foenander/cs-stats-and-demos/blob/main/vendor/demoparser/VENDORED.md).
 
 ## Optional configuration
 
@@ -206,8 +210,8 @@ Downloads API access.
 
 ## Dependencies
 
-The normal x86-64 installation uses a static Rust executable from the release
-pinned in `omarcs-release`. Its expected digest is pinned separately in
+The normal x86-64 installation uses a static Rust executable from the
+[CS Stats & Demos](https://github.com/Kieren-Foenander/cs-stats-and-demos) release pinned in `omarcs-release`. Its expected digest is pinned separately in
 `omarcs-release.sha256`, so replacing both mutable release assets cannot change
 the executable accepted by a reviewed plugin commit. The launcher uses the
 standard Omarchy tools `curl`, `sha256sum`, `tar`, `install`, and `flock`; there
@@ -215,8 +219,9 @@ is no Python runtime, virtual environment, Rust toolchain, or Cargo build cache
 to install.
 
 If the release cannot be downloaded, the launcher can use an existing Cargo
-installation to build the checked-out source in a temporary cache directory.
-That directory is removed after installation. Set `OMARCS_BUILD_FROM_SOURCE=1`
+installation and Git to build the source in a temporary cache directory, from
+exactly the commit in `omarcs-release.commit`. That directory is removed after
+installation. Set `OMARCS_BUILD_FROM_SOURCE=1`
 to deliberately exercise this path.
 
 Local setup downloads Source2Viewer; the first Steam refresh (or optional
@@ -226,23 +231,16 @@ Local setup downloads Source2Viewer; the first Steam refresh (or optional
 | Archive | License | Use |
 |---------|---------|-----|
 | [boiler-writter](https://github.com/akiver/boiler-writter) 1.7.0 | MIT | Valve match discovery |
-| [Source2Viewer-CLI](https://github.com/ValveResourceFormat/ValveResourceFormat) 20.0 | MIT | CS2 map geometry |
+| [Source2Viewer-CLI](https://github.com/ValveResourceFormat/ValveResourceFormat) 21.2 | MIT | CS2 map geometry |
 
 The boiler-writter archive includes Valve's `libsteam_api.so`
 redistributable. Helpers stay on this computer and are not re-downloaded
 when the checksums already match.
 
-Vendored in this repository:
-
-| Project | License | Use |
-|---------|---------|-----|
-| [LaihoE/demoparser](https://github.com/LaihoE/demoparser) at `57f24c76776ac176e893833f3a5b4aad718a8196` | MIT | Demo parser (`vendor/demoparser`) |
-
 ## License
 
-omarCS is MIT licensed. See [LICENSE](LICENSE). The same license covers
-the vendored demoparser sources (`vendor/demoparser/LICENSE`) and the
-optional MIT helper archives listed above. Weston retains its bundled upstream
+omarCS is MIT licensed. See [LICENSE](LICENSE). The executable
+and the helper archives listed above are MIT licensed too. Weston retains its bundled upstream
 copyright and licence files; the CSDM licence is saved beside its library.
 
 This plugin runs unsandboxed inside `omarchy-shell` with your user
@@ -321,39 +319,22 @@ CLI equivalents:
 
 ## Local development
 
-One Rust executable owns scanning, storage, the Dashboard Summary, automatic
-Demo intake, and Match Report calculation:
-
 ```bash
 omarchy plugin validate .
-cargo test -p omarcs
+tests/launcher.sh
+python3 -m unittest discover -s tests -p 'test_*.py'
 python3 -m unittest discover -s video -p 'test_*.py'
-cargo build --release -p omarcs
-target/release/omarcs probe ~/Downloads/match.dem --pretty
-target/release/omarcs facts ~/Downloads/match.dem --pretty
-target/release/omarcs stats ~/Downloads/match.dem "Player name" --pretty
-target/release/omarcs mechanics ~/Downloads/match.dem "Player name" --pretty
-target/release/omarcs sprays ~/Downloads/match.dem "Player name" --pretty
-target/release/omarcs insights ~/Downloads/match.dem "Player name" --pretty
-target/release/omarcs report ~/Downloads/match.dem "Player name" --pretty
 ```
 
-To test the plugin launcher against local source instead of its pinned release:
+To run the plugin with a checkout of CS Stats & Demos instead of the pinned release:
 
 ```bash
-OMARCS_BUILD_FROM_SOURCE=1 ./omarcs-plugin --help
+OMARCS_BUILD_FROM_SOURCE=1 OMARCS_SOURCE_DIR=~/cs-stats-and-demos ./omarcs-plugin --help
 ```
 
-## Releasing
+## Using a new release
 
-Keep the package version in `crates/omarcs/Cargo.toml` and the `v`-prefixed
-version in `omarcs-release` in sync. Commit the complete release, tag that exact
-commit with the same value (for example `v0.1.0`), then push the tag.
-
-The release workflow tests the workspace, builds a static
-`x86_64-unknown-linux-musl` executable, packages it with a checksum, creates a
-build-provenance attestation, and publishes both files to the GitHub Release.
-This repository has GitHub release immutability enabled, so the published tag
-and assets cannot subsequently be replaced. If a plugin update briefly reaches
-a user before its release workflow finishes, the Cargo fallback builds the
-same checked-out source.
+Once CS Stats & Demos has published a release, put its tag in `omarcs-release`, the commit of
+that tag in `omarcs-release.commit`, and the contents of the published `.sha256` file
+in `omarcs-release.sha256`, all in one commit. Without that commit nobody gets the new
+executable, and with it nobody can get a different one.
