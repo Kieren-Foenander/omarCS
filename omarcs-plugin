@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Omarchy intentionally only clones and validates plugins. Fetch the pinned,
-# verified release executable on first use; build this checkout only as a safe
+# verified release executable on first use; build the pinned source only as a safe
 # fallback for development, unsupported machines, or a release outage.
 set -euo pipefail
 
@@ -29,7 +29,10 @@ if [[ -r "$release_checksum_file" ]]; then
 fi
 release_marker="release:${release_version}:${release_target}:${expected_release_hash}"
 source_marker="source:${release_version}:$(uname -m)"
-release_base_url="${OMARCS_RELEASE_BASE_URL:-https://github.com/Kieren-Foenander/omarCS/releases/download}"
+release_base_url="${OMARCS_RELEASE_BASE_URL:-https://github.com/Kieren-Foenander/cs-stats-and-demos/releases/download}"
+
+source_url="https://github.com/Kieren-Foenander/cs-stats-and-demos.git"
+source_commit="$(tr -d '[:space:]' < "$plugin_dir/omarcs-release.commit")"
 
 if [[ ! "$release_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
   echo "omarCS has an invalid pinned release version: $release_version" >&2
@@ -37,6 +40,11 @@ if [[ ! "$release_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]];
 fi
 if [[ ! "$expected_release_hash" =~ ^[0-9a-f]{64}$ ]]; then
   echo "omarCS has no valid commit-bound checksum for $release_asset" >&2
+  exit 2
+fi
+
+if [[ ! "$source_commit" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "omarCS has no valid source commit for $release_version" >&2
   exit 2
 fi
 
@@ -102,8 +110,20 @@ build_from_source() (
   build_log="$build_dir/build.log"
   trap 'rm -rf -- "$build_dir"' EXIT
 
+  # A commit names its exact contents, so this is as tied to the plugin as the checksum.
+  source_dir="${OMARCS_SOURCE_DIR:-}"
+  if [[ -z "$source_dir" ]]; then
+    source_dir="$build_dir/source"
+    if ! { git init --quiet "$source_dir" &&
+      git -C "$source_dir" fetch --quiet --depth 1 "$source_url" "$source_commit" &&
+      git -C "$source_dir" checkout --quiet --detach "$source_commit"; } >"$build_log" 2>&1; then
+      sed -n '1,240p' "$build_log" >&2
+      exit 1
+    fi
+  fi
+
   if ! CARGO_TARGET_DIR="$build_dir/target" "$cargo_bin" build --locked --release \
-    --manifest-path "$plugin_dir/Cargo.toml" -p omarcs >"$build_log" 2>&1; then
+    --manifest-path "$source_dir/Cargo.toml" -p omarcs >"$build_log" 2>&1; then
     sed -n '1,240p' "$build_log" >&2
     exit 1
   fi
@@ -135,7 +155,7 @@ elif [[ ! -x "$installed_bin" ||
   release_status=$?
   set -e
   if ((release_status != 0)); then
-    echo "omarCS release download unavailable; building the checked-out source with Cargo." >&2
+    echo "omarCS release download unavailable; building its source with Cargo." >&2
     build_from_source
   fi
 fi
