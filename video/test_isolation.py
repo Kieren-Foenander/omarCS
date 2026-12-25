@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import socket
 import subprocess
@@ -9,6 +10,7 @@ import unittest
 import isolation
 
 
+@unittest.skipUnless(shutil.which('bwrap'), 'needs bubblewrap')
 class OfflineBoundary(unittest.TestCase):
     def test_real_writes_and_sigkill_cannot_change_originals_or_use_steam_pipe(self):
         with tempfile.TemporaryDirectory() as directory:
